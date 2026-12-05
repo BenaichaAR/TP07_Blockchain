@@ -1,0 +1,4 @@
+mpyc>=0.10
+cryptography>=42.0.0
+matplotlib>=3.8
+pytest>=8.0.0

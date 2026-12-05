@@ -1,0 +1,144 @@
+
+==============================================================================
+Step 1 - additive sharing over Z_p: any n-1 shares look uniformly random
+==============================================================================
+x = 12,500 split into 5 shares mod p = 2^61 - 1:
+       722,273,709,384,485,365
+     1,431,798,046,591,163,738
+     1,734,316,422,260,217,582
+       853,985,152,511,170,105
+     2,175,155,696,894,057,563
+    sum mod p = 12,500
+
+20,000 sharings of each secret; each time 4 of the 5 shares are kept;
+we count in which tenth of [0, p) each kept share falls (expected 8,000 per bucket):
+  bucket   secret = 0   secret = 1,000,000
+       0        7,941                7,894
+       1        7,964                7,948
+       2        7,951                7,965
+       3        8,005                8,131
+       4        7,806                8,129
+       5        8,036                8,054
+       6        8,132                7,916
+       7        7,973                7,973
+       8        8,140                8,004
+       9        8,052                7,986
+chi-square, secret         0:  10.8
+chi-square, secret 1,000,000:   7.5
+(9 degrees of freedom: a perfectly uniform source stays below 16.9 in 95% of runs and below
+ 21.7 in 99% of runs, so a value a bit above 16.9 now and then is normal chance, not a bias.)
+-> the two distributions are the same: n-1 shares tell nothing about the secret.
+plot: results/share_distribution.png
+
+==============================================================================
+Step 2 - secure sum, 5 companies = 5 processes, additive sharing
+==============================================================================
+private values (each one known only to its company, printed here only to check the result):
+    P1=12,500   P2=8,300   P3=21,000   P4=4,700   P5=15,900
+scheme=additive  n=5  t=5  killed=[]  published=[P1, P2, P3, P4, P5]
+  total    : 62,400 (average 12,480.0)
+  expected : 62,400  -> correct
+  commitment check: all shares match the ledger
+  ledger chain intact: True   time: 0.020 s   party 1 sent 971 bytes of shares
+the public board saw only 5 partial sums, each one uniformly random on its own.
+
+==============================================================================
+Step 3 - Shamir (3, 5) sharing: 2 shares fail, any 3 succeed
+==============================================================================
+secret = 21,000; shares (x, f(x)):
+    (1, 2,188,067,340,432,310,497)
+    (2, 2,084,179,366,122,418,056)
+    (3, 1,994,179,086,284,037,628)
+    (4, 1,918,066,500,917,169,213)
+    (5, 1,855,841,610,021,812,811)
+  shares {  1,2} ->  2,291,955,314,742,202,938  wrong
+  shares {  1,3} ->  1,132,089,962,899,599,956  wrong
+  shares {  1,4} ->  2,278,067,620,270,690,925  wrong
+  shares {  1,5} ->  1,118,202,268,428,087,943  wrong
+  shares {  2,3} ->  2,264,179,925,799,178,912  wrong
+  shares {  2,4} ->  2,250,292,231,327,666,899  wrong
+  shares {  2,5} ->  2,236,404,536,856,154,886  wrong
+  shares {  3,4} ->  2,222,516,842,384,642,873  wrong
+  shares {  3,5} ->  1,048,763,796,070,527,878  wrong
+  shares {  4,5} ->  2,166,966,064,498,594,821  wrong
+  => with 2 shares: 0/10 reconstructions correct
+
+  shares {1,2,3} ->                     21,000  ok
+  shares {1,2,4} ->                     21,000  ok
+  shares {1,2,5} ->                     21,000  ok
+  shares {1,3,4} ->                     21,000  ok
+  shares {1,3,5} ->                     21,000  ok
+  shares {1,4,5} ->                     21,000  ok
+  shares {2,3,4} ->                     21,000  ok
+  shares {2,3,5} ->                     21,000  ok
+  shares {2,4,5} ->                     21,000  ok
+  shares {3,4,5} ->                     21,000  ok
+  => with 3 shares: 10/10 reconstructions correct
+
+With 2 shares, every secret is possible: for any guess g, the 3 points (0, g), (x1, y1), (x2, y2)
+define a valid polynomial of degree 2. So 2 shares give no information at all.
+
+==============================================================================
+Step 4 - fault tolerance: kill 1 or 2 parties after the sharing phase
+==============================================================================
+scheme    killed      published             total         result
+additive  []          [P1, P2, P3, P4, P5]  62,400        correct
+additive  [P2]        [P1, P3, P4, P5]      -             FAILED
+additive  [P2, P4]    [P1, P3, P5]          -             FAILED
+shamir    []          [P1, P2, P3, P4, P5]  62,400        correct
+shamir    [P2]        [P1, P3, P4, P5]      62,400        correct
+shamir    [P2, P4]    [P1, P3, P5]          62,400        correct
+-> additive sharing needs all n partial sums; Shamir (3, 5) needs only 3, so it survives 2 crashes.
+
+==============================================================================
+Steps 5-6 - a malicious party (P5 adds 1,000 to the share it sends to P1)
+==============================================================================
+'after_commit': P5 commits to its honest shares on the ledger, then sends a changed one.
+'before_commit': P5 changes the share first and commits to the changed one.
+
+--- additive, after_commit
+scheme=additive  n=5  t=5  killed=[]  published=[P1, P2, P3, P4, P5]
+  total    : 63,400 (average 12,680.0)
+  expected : 62,400  -> WRONG
+  commitment check: P5's share to P1 does not match the ledger
+  ledger chain intact: True   time: 0.019 s   party 1 sent 968 bytes of shares
+--- additive, before_commit
+scheme=additive  n=5  t=5  killed=[]  published=[P1, P2, P3, P4, P5]
+  total    : 63,400 (average 12,680.0)
+  expected : 62,400  -> WRONG
+  commitment check: all shares match the ledger
+  ledger chain intact: True   time: 0.023 s   party 1 sent 969 bytes of shares
+--- shamir, after_commit
+scheme=shamir  n=5  t=3  killed=[]  published=[P1, P2, P3, P4, P5]
+  total    : 65,400 (average 13,080.0)
+  expected : 62,400  -> WRONG
+  commitment check: P5's share to P1 does not match the ledger
+  Shamir consistency check: FAILED - some share is wrong
+  ledger chain intact: True   time: 0.023 s   party 1 sent 971 bytes of shares
+--- shamir, before_commit
+scheme=shamir  n=5  t=3  killed=[]  published=[P1, P2, P3, P4, P5]
+  total    : 65,400 (average 13,080.0)
+  expected : 62,400  -> WRONG
+  commitment check: all shares match the ledger
+  Shamir consistency check: FAILED - some share is wrong
+  ledger chain intact: True   time: 0.029 s   party 1 sent 970 bytes of shares
+
+Without any check the result is silently wrong: the total alone cannot show it.
+- after_commit: the hash commitments on the ledger catch it and name the cheater (P5).
+- before_commit, Shamir: the commitments pass, but the 5 partial sums do not lie on one
+  degree-2 polynomial, so the error is detected (not located). Verifiable secret sharing
+  (Feldman/Pedersen) would let P1 check its own share and name P5.
+- before_commit, additive: the bad shares are a valid sharing of 16,900 instead of 15,900,
+  i.e. P5 just lied about its input. No MPC protocol can see that; it needs input validation
+  (a value signed by an auditor, or a range proof).
+
+==============================================================================
+Step 6 - the ledger itself: append-only, hash-chained
+==============================================================================
+  block 0  author=P1  prev=000000000000..  hash=2d0db3cbb2f0..  5 commitments, first = 1d191705ff5fe819..
+  block 1  author=P2  prev=2d0db3cbb2f0..  hash=2abf4a1d456d..  5 commitments, first = a8bfd68bb1229af1..
+  block 2  author=P3  prev=2abf4a1d456d..  hash=b9e707bbb0c3..  5 commitments, first = 2c32d9ceb6a98028..
+  block 3  author=P4  prev=b9e707bbb0c3..  hash=9dcbe86a453e..  5 commitments, first = fe6ed1c441c5bcbb..
+  block 4  author=P5  prev=9dcbe86a453e..  hash=8b57c6ce9b03..  5 commitments, first = 0bba64725db58df8..
+chain verifies: True
+after rewriting one commitment of block 1 (copy in results/ledger-tampered.jsonl): chain verifies: False

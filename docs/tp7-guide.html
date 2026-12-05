@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TP7 · MPC: تقسيم الأسرار والجمع الآمن — ملخص للفهم والعرض</title>
+<style>
+  :root {
+    --bg: #0e1120; --panel: #161a2d; --panel-2: #1d2240; --border: #2a3052;
+    --text: #e6e8f2; --muted: #9aa1bd; --accent: #f5c451; --violet: #8b9bff;
+    --teal: #2dd4bf; --orange: #f5a524; --blue: #38bdf8; --red: #f87171;
+    --green: #34d399; --code-bg: #0a0d19; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Noto Kufi Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+    line-height: 1.85; font-size: 16px;
+  }
+  a { color: var(--violet); }
+  code, pre, .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, Consolas, monospace; }
+  :not(pre) > code {
+    direction: ltr; unicode-bidi: isolate; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px;
+    font-size: .88em; color: #ffd58a;
+  }
+  .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+  /* layout */
+  .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  .layout > * { min-width: 0; }
+  nav.toc {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-left: 1px solid var(--border); padding: 22px 16px;
+  }
+  nav.toc .brand { font-weight: 800; font-size: 1.05rem; margin-bottom: 4px; }
+  nav.toc .sub { color: var(--muted); font-size: .8rem; margin-bottom: 18px; }
+  nav.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: toc; }
+  nav.toc li { counter-increment: toc; }
+  nav.toc a {
+    display: flex; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 9px;
+    color: var(--muted); text-decoration: none; font-size: .88rem;
+  }
+  nav.toc a::before {
+    content: counter(toc); min-width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--panel-2); font-size: .75rem;
+  }
+  nav.toc a:hover { background: var(--panel-2); color: var(--text); }
+  nav.toc a.active { background: rgba(245,196,81,.13); color: var(--text); }
+  nav.toc a.active::before { background: var(--accent); color: #0e1120; font-weight: 700; }
+
+  main { padding: 0 40px 80px; max-width: 1040px; width: 100%; }
+  section { padding-top: 54px; }
+  h1 { font-size: 2rem; line-height: 1.4; margin: 0 0 10px; }
+  h2 {
+    font-size: 1.5rem; margin: 0 0 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  h2 .num {
+    background: var(--accent); color: #0e1120; font-size: .95rem; flex: none;
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  }
+  h3 { font-size: 1.13rem; margin: 26px 0 10px; color: #ffe2a0; }
+  p { margin: 8px 0 12px; }
+  .muted { color: var(--muted); }
+
+  /* hero */
+  .hero {
+    margin-top: 32px; padding: 34px; border-radius: 22px; border: 1px solid var(--border);
+    background:
+      radial-gradient(800px 300px at 100% 0%, rgba(248,113,113,.18), transparent 60%),
+      radial-gradient(600px 300px at 0% 100%, rgba(56,189,248,.16), transparent 60%),
+      var(--panel);
+  }
+  .hero .tag {
+    display: inline-block; font-size: .8rem; padding: 3px 12px; border-radius: 999px;
+    background: rgba(248,113,113,.15); color: var(--red); margin-bottom: 12px;
+  }
+  .hero p { color: #c9cde0; font-size: 1.05rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chips span {
+    font-size: .82rem; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+  }
+
+  /* cards */
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 18px; min-width: 0;
+  }
+  .card h4 { margin: 0 0 6px; font-size: 1.02rem; display: flex; gap: 8px; align-items: center; }
+  .card p { margin: 4px 0; color: #c9cde0; font-size: .94rem; }
+  .card .emoji { font-size: 1.4rem; }
+  .card.red { border-top: 4px solid var(--red); }
+  .card.blue { border-top: 4px solid var(--blue); }
+  .card.green { border-top: 4px solid var(--green); }
+  .card.orange { border-top: 4px solid var(--orange); }
+  .card .big { font-size: 1.6rem; font-weight: 800; direction: ltr; display: block; }
+
+  .callout {
+    border-radius: 12px; padding: 14px 18px; margin: 16px 0;
+    border: 1px solid var(--border); background: var(--panel); border-right: 4px solid var(--violet);
+  }
+  .callout.tip { border-right-color: var(--teal); }
+  .callout.warn { border-right-color: var(--orange); }
+  .callout.key { border-right-color: var(--accent); background: rgba(245,196,81,.06); }
+  .callout.prof { border-right-color: #c084fc; background: rgba(192,132,252,.07); }
+  .callout .title { font-weight: 700; margin-bottom: 4px; }
+  .en {
+    direction: ltr; text-align: left; font-style: italic; color: #e9d5ff;
+    font-family: Georgia, "Times New Roman", serif; margin-top: 6px; font-size: .95rem;
+  }
+
+  /* tables */
+  .table-wrap { overflow-x: auto; margin: 12px 0 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; }
+  th { background: var(--panel-2); color: #ffe2a0; font-weight: 700; }
+  td .ltr { white-space: nowrap; }
+  td.num, th.num { direction: ltr; text-align: center; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .ok { color: var(--green); font-weight: 700; }
+  .bad { color: var(--red); font-weight: 700; }
+  .mid { color: var(--orange); font-weight: 700; }
+
+  /* code */
+  .code-box { position: relative; margin: 12px 0 16px; }
+  pre {
+    direction: ltr; text-align: left; margin: 0; background: var(--code-bg);
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px;
+    overflow-x: auto; font-size: .83rem; line-height: 1.7;
+  }
+  pre .c { color: #6b7393; font-style: italic; }
+  pre .k { color: #c792ea; }
+  pre .s { color: #a5e3a0; }
+  pre .hl { color: #ffd58a; font-weight: 700; }
+  .label {
+    display: inline-block; font-size: .75rem; color: var(--muted); margin: 6px 0 4px;
+    direction: ltr; font-family: ui-monospace, Consolas, monospace;
+  }
+  .copy-btn {
+    position: absolute; top: 9px; right: 10px; background: var(--panel-2); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px; padding: 2px 10px;
+    font-size: .76rem; cursor: pointer; font-family: inherit;
+  }
+  .copy-btn:hover { color: var(--text); }
+
+  /* formula */
+  .formula {
+    direction: ltr; text-align: center; font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.25rem; padding: 14px; margin: 14px 0; border-radius: 12px;
+    background: var(--panel-2); border: 1px dashed var(--border);
+  }
+  .formula small { display: block; font-size: .8rem; color: var(--muted); font-family: inherit; }
+
+  /* chains */
+  .chains { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin: 14px 0; }
+  .chains .cap { font-size: .85rem; color: var(--muted); margin: 8px 0 4px; }
+  .chain { direction: ltr; display: flex; align-items: center; flex-wrap: wrap; gap: 0; margin: 4px 0; }
+  .chain .who { width: 92px; font-size: .78rem; color: var(--muted); text-align: left; flex: none; }
+  .blk {
+    width: 42px; height: 34px; border-radius: 8px; display: grid; place-items: center;
+    font-size: .78rem; font-weight: 700; color: #0e1120; flex: none;
+  }
+  .blk.g { background: #cbd2f0; }
+  .blk.h { background: var(--blue); }
+  .blk.p { background: var(--green); }
+  .blk.a { background: var(--red); }
+  .blk.secret { background: transparent; border: 2px dashed var(--red); color: var(--red); }
+  .blk.dead { background: transparent; border: 2px dashed #555c80; color: #6b7393; text-decoration: line-through; }
+  .chain .ln { width: 16px; height: 2px; background: #555c80; flex: none; }
+  .chain .gap { width: 58px; flex: none; }
+  .chain .note { font-size: .8rem; color: #c9cde0; margin-left: 12px; direction: rtl; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; margin-left: 6px; }
+
+  /* stepper */
+  .stepper { counter-reset: st; list-style: none; padding: 0; margin: 12px 0; }
+  .stepper > li {
+    counter-increment: st; position: relative; padding: 12px 56px 12px 16px; margin-bottom: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .stepper > li::before {
+    content: counter(st); position: absolute; right: 14px; top: 13px; width: 30px; height: 30px;
+    border-radius: 9px; display: grid; place-items: center; background: var(--accent);
+    color: #0e1120; font-weight: 800;
+  }
+  .stepper > li b.t { display: block; }
+
+  /* figures */
+  figure { margin: 16px 0; background: #fff; border-radius: var(--radius); padding: 10px; border: 1px solid var(--border); }
+  figure img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  figure figcaption { color: #333; font-size: .85rem; text-align: center; padding-top: 6px; }
+
+  /* widgets */
+  .widget { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin: 16px 0; }
+  .ctrl { display: grid; grid-template-columns: 170px 1fr 70px; gap: 12px; align-items: center; margin: 8px 0; }
+  .ctrl output { direction: ltr; font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-weight: 700; text-align: center; }
+  input[type=range] { width: 100%; accent-color: var(--accent); direction: ltr; }
+  select, .btn { font: inherit; font-size: .9rem; border-radius: 9px; padding: 6px 12px; }
+  select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn { border: 0; cursor: pointer; font-weight: 700; background: var(--green); color: #052b1c; }
+  .bars { display: grid; gap: 8px; margin-top: 14px; }
+  .bar-row { display: grid; grid-template-columns: 210px 1fr 70px; gap: 10px; align-items: center; font-size: .88rem; }
+  .bar-row .track { height: 16px; background: var(--panel-2); border-radius: 6px; overflow: hidden; direction: ltr; }
+  .bar-row .fill { height: 100%; width: 0; border-radius: 6px; transition: width .35s; }
+  .bar-row .val { direction: ltr; font-family: ui-monospace, Consolas, monospace; text-align: center; }
+  .trace { direction: ltr; display: flex; flex-wrap: wrap; gap: 3px; margin-top: 12px; }
+  .trace span { width: 20px; height: 20px; border-radius: 4px; font-size: .68rem; display: grid; place-items: center; font-weight: 700; color: #0e1120; }
+  .trace .H { background: var(--blue); } .trace .A { background: var(--red); }
+  .trace .M { background: var(--green); width: auto; padding: 0 6px; }
+  .trace-msg { font-size: .88rem; color: #c9cde0; margin-top: 8px; }
+
+  /* Q&A */
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin: 10px 0; padding: 0 16px; }
+  details summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
+  details[open] summary { color: var(--accent); }
+  details .ans { padding-bottom: 12px; }
+
+  .timeline { display: grid; gap: 8px; }
+  .timeline .tl { display: grid; grid-template-columns: 110px 1fr; gap: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+  .timeline .tl b { direction: ltr; color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+
+  ul.check { list-style: none; padding: 0; }
+  ul.check li { padding: 6px 34px 6px 0; position: relative; }
+  ul.check li::before { content: "☐"; position: absolute; right: 4px; color: var(--accent); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; }
+    main { padding: 0 16px 60px; }
+    .g2, .g3, .g4 { grid-template-columns: 1fr; }
+    .ctrl, .bar-row { grid-template-columns: 1fr; }
+  }
+
+  /* TP7 additions: share matrix lab */
+  .lab-inputs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 10px 0; }
+  .lab-inputs label { font-size: .82rem; color: var(--muted); display: block; }
+  .lab-inputs input {
+    width: 100%; direction: ltr; font: inherit; font-size: .9rem; padding: 5px 8px; border-radius: 8px;
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  }
+  .lab-opts { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 12px 0; font-size: .9rem; }
+  .lab-opts input[type=checkbox] { accent-color: var(--red); }
+  table.matrix { direction: ltr; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+  table.matrix th, table.matrix td { text-align: center; padding: 6px 8px; }
+  table.matrix td.me { color: var(--muted); }
+  table.matrix td.cheat { color: var(--red); font-weight: 700; }
+  table.matrix .dead { opacity: .3; text-decoration: line-through; }
+  table.matrix tr.sum td { background: rgba(245,196,81,.08); color: var(--accent); font-weight: 700; }
+  .lab-result { margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--panel-2); }
+  .lab-result div { margin: 3px 0; }
+  .poly { direction: ltr; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
+  .poly span { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px;
+    font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  .poly span.sec { border-color: var(--accent); color: var(--accent); }
+  @media (max-width: 900px) { .lab-inputs { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="المحتويات">
+  <div class="brand">🔐 TP7</div>
+  <div class="sub">MPC: تقسيم الأسرار والجمع الآمن</div>
+  <ol>
+    <li><a href="#intro">الفكرة</a></li>
+    <li><a href="#brief">ما يطلبه التبي</a></li>
+    <li><a href="#field">الحقل Z<sub>p</sub></a></li>
+    <li><a href="#additive">التقسيم الجمعي</a></li>
+    <li><a href="#sum">بروتوكول الجمع الآمن</a></li>
+    <li><a href="#lab">جرّب بنفسك</a></li>
+    <li><a href="#shamir">Shamir و Lagrange</a></li>
+    <li><a href="#fault">تحمّل الأعطال</a></li>
+    <li><a href="#cheat">الغشاش والالتزامات</a></li>
+    <li><a href="#channel">القنوات الموقّعة</a></li>
+    <li><a href="#mpyc">MPyC والمقارنة</a></li>
+    <li><a href="#threat">Threat model</a></li>
+    <li><a href="#code">خريطة الكود</a></li>
+    <li><a href="#run">كيف تشغّله</a></li>
+    <li><a href="#qa">أسئلة الأستاذ</a></li>
+    <li><a href="#talk">سيناريو العرض</a></li>
+    <li><a href="#glossary">القاموس</a></li>
+    <li><a href="#checklist">قائمة المراجعة</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- 1 ------------------------------------------------------------------ -->
+<section id="intro">
+  <div class="hero">
+    <span class="tag">TP7 · Blockchain &amp; MPC · Master 2</span>
+    <h1>نحسب المجموع… دون أن يرى أحد رقم الآخر</h1>
+    <p><b>5 شركات</b> تريد معرفة <b>مجموع ومتوسط</b> خسائرها الشهرية من الاحتيال، لكن لا شركة تريد كشف رقمها.
+      الحل: كل شركة <b>تقسّم رقمها إلى حصص عشوائية</b> (secret sharing) وتوزّعها. كل شركة تجمع ما وصلها،
+      ثم تُجمع هذه المجاميع الجزئية فيظهر <b>المجموع فقط</b>.</p>
+    <div class="chips">
+      <span>➕ Additive sharing</span><span>📈 Shamir (3, 5)</span><span>🖥️ 5 processes</span>
+      <span>✍️ Ed25519 signatures</span><span>⛓️ Commitment ledger</span><span>🐍 MPyC</span><span>✅ 13 tests</span>
+    </div>
+  </div>
+
+  <div class="grid g4" style="margin-top:16px">
+    <div class="card blue"><h4>P1</h4><span class="big">12,500 €</span></div>
+    <div class="card blue"><h4>P2 · P3</h4><span class="big">8,300 · 21,000</span></div>
+    <div class="card blue"><h4>P4 · P5</h4><span class="big">4,700 · 15,900</span></div>
+    <div class="card green"><h4>النتيجة العامة</h4><span class="big">Σ = 62,400 · avg 12,480</span></div>
+  </div>
+
+  <div class="callout key">
+    <div class="title">الجملة التي تلخّص كل التبي</div>
+    الحصة الواحدة <b>رقم عشوائي لا معنى له</b>، لكن الحصص <b>تُجمع</b>: مجموع حصص كل الأسرار هو حصة من مجموع الأسرار.
+    لذلك نجمع الحصص محليًا ثم نفتح <b>المجموع فقط</b>. Additive يحتاج كل الأطراف، Shamir يحتاج أي <span class="ltr">t</span> منهم.
+    <div class="en">"Each share alone is random noise, but shares are additive: summing shares gives a share of the sum, so only the total is ever opened."</div>
+  </div>
+</section>
+
+<!-- 2 ------------------------------------------------------------------ -->
+<section id="brief">
+  <h2><span class="num">2</span> ما يطلبه التبي وأين فعلناه</h2>
+  <div class="table-wrap"><table>
+    <tr><th>الخطوة</th><th>المطلوب</th><th>ما فعلناه</th><th>الملف</th></tr>
+    <tr><td>1</td><td>Additive sharing وإثبات أن n−1 حصة تبدو عشوائية</td><td>20,000 تقسيم لسرّين مختلفين، histogram + chi²</td><td><code>sharing.py</code> · <code>demo.py</code></td></tr>
+    <tr><td>2</td><td>Secure sum بين أطراف</td><td>5 عمليات (processes) حقيقية، رسائل موقّعة</td><td><code>secure_sum.py</code></td></tr>
+    <tr><td>3</td><td>Shamir (t, n) و Lagrange</td><td>t = 3, n = 5: كل الأزواج تفشل، كل الثلاثيات تنجح</td><td><code>sharing.py</code></td></tr>
+    <tr><td>4</td><td>قتل طرف أو اثنين</td><td><code>SIGKILL</code> بعد التوزيع: Shamir ينجح، Additive يفشل</td><td><code>secure_sum.py --kill</code></td></tr>
+    <tr><td>5</td><td>طرف يرسل حصة خاطئة</td><td>P5 يضيف 1,000 للحصة المرسلة إلى P1 → نتيجة خاطئة بصمت</td><td><code>--cheater 5</code></td></tr>
+    <tr><td>6</td><td>Hash commitments على ledger</td><td>دفتر مربوط بالـ hash، كل طرف يتحقق من الحصص المستلمة</td><td><code>ledger.py</code></td></tr>
+    <tr><td>7</td><td>MPyC في ~10 أسطر ومقارنة 3/5/10</td><td>11 سطر + benchmark + رسم</td><td><code>mpyc_sum.py</code> · <code>benchmark.py</code></td></tr>
+    <tr><td>Bonus</td><td>مقارنة سرية (من الأكبر؟)</td><td><code>mpc.argmax</code> + شرح لماذا أغلى</td><td><code>mpyc_max.py</code></td></tr>
+  </table></div>
+</section>
+
+<!-- 3 ------------------------------------------------------------------ -->
+<section id="field">
+  <h2><span class="num">3</span> الأساس: الحساب داخل الحقل Z<sub>p</sub></h2>
+  <p>كل الحسابات تتم <b>modulo p</b> حيث <span class="ltr">p = 2<sup>61</sup> − 1</span> (عدد أولي من نوع Mersenne).
+    أي أن الأرقام «تلتف» عند p مثل عقارب الساعة.</p>
+  <div class="grid g2">
+    <div class="card orange"><h4>❓ لماذا mod p وليس أعداد عادية؟</h4>
+      <p>لو قسّمنا 12,500 إلى حصص عادية (مثلًا 9,000 + 3,500)، الحصة تكشف معلومة: «السر أكبر من 9,000 على الأرجح».
+        مع mod p كل حصة <b>منتظمة تمامًا</b> في <span class="ltr">[0, p)</span> مهما كان السر.</p></div>
+    <div class="card blue"><h4>❓ لماذا p أولي؟</h4>
+      <p>لأن Shamir يحتاج <b>القسمة</b> (معاملات Lagrange). في حقل أولي كل عدد غير صفري له مقلوب:
+        <code>pow(d, -1, p)</code>. و p كبير جدًا (≈ 2.3 × 10<sup>18</sup>) فلا يلتف المجموع الحقيقي أبدًا.</p></div>
+  </div>
+</section>
+
+<!-- 4 ------------------------------------------------------------------ -->
+<section id="additive">
+  <h2><span class="num">4</span> التقسيم الجمعي (Additive, n-out-of-n)</h2>
+  <div class="formula">x = r<sub>1</sub> + r<sub>2</sub> + … + r<sub>n</sub>  (mod p)
+    <small>r<sub>1</sub> … r<sub>n−1</sub> عشوائية منتظمة، و r<sub>n</sub> = x − (r<sub>1</sub>+…+r<sub>n−1</sub>) mod p</small></div>
+
+  <h3>مثال صغير باليد (p = 97, n = 3, السر x = 40)</h3>
+  <div class="poly"><span>r1 = 71</span><span>r2 = 22</span><span>r3 = 40 − 93 = −53 ≡ 44</span><span class="sec">71 + 22 + 44 = 137 ≡ 40 ✓</span></div>
+  <p>من يملك حصتين فقط (مثلًا 71 و 22) لا يعرف شيئًا: <b>لكل سر ممكن يوجد r3 واحد بالضبط</b> يكمل المعادلة.
+    فكل الأسرار متساوية الاحتمال. هذا أمان <b>معلوماتي</b> (information-theoretic) وليس حسابيًا: لا يُكسر حتى بحاسوب لا نهائي.</p>
+
+  <h3>الخطوة 1: الدليل التجريبي</h3>
+  <p>قسّمنا السر <span class="ltr">0</span> والسر <span class="ltr">1,000,000</span> كل واحد 20,000 مرة (n = 5)، وفي كل مرة احتفظنا بـ 4 حصص
+    عشوائية، ثم عددنا في أي عُشر من <span class="ltr">[0, p)</span> تقع كل حصة. النتيجة: <b>نفس التوزيع المسطّح</b> للسرّين.</p>
+  <figure><img src="../results/share_distribution.png" alt="share distribution"><figcaption>أي 4 من 5 حصص: نفس التوزيع المنتظم لسرّين مختلفين جدًا</figcaption></figure>
+  <div class="callout tip"><div class="title">عن اختبار chi²</div>
+    مع 9 درجات حرية، مصدر منتظم تمامًا يعطي قيمة أقل من <b>16.9</b> في 95% من المرات. لذلك قيمة أكبر قليلًا تظهر أحيانًا
+    (مرة من 20) بالصدفة: هذا ليس انحيازًا. في التقرير: 10.8 و 7.5.</div>
+</section>
+
+<!-- 5 ------------------------------------------------------------------ -->
+<section id="sum">
+  <h2><span class="num">5</span> بروتوكول الجمع الآمن (الخطوة 2)</h2>
+  <ol class="stepper">
+    <li><b class="t">التقسيم</b>الطرف P<sub>i</sub> يقسّم رقمه x<sub>i</sub> إلى 5 حصص s<sub>i1</sub> … s<sub>i5</sub>.</li>
+    <li><b class="t">الالتزام على الدفتر</b>ينشر <span class="ltr">SHA-256(share | salt)</span> لكل حصة في كتلة واحدة على الـ ledger.</li>
+    <li><b class="t">الإرسال</b>يرسل الحصة s<sub>ij</sub> إلى الطرف P<sub>j</sub> في رسالة <b>موقّعة</b> بـ Ed25519 (ويحتفظ بـ s<sub>ii</sub>).</li>
+    <li><b class="t">الاستلام والتحقق</b>يستلم حصة من كل طرف، يتحقق من التوقيع، ثم يقارنها بالالتزام المنشور. أي اختلاف → يسمّي المرسل.</li>
+    <li><b class="t">المجموع الجزئي</b>يجمع ما استلمه S<sub>j</sub> = Σ<sub>i</sub> s<sub>ij</sub> وينشره (موقّعًا) على اللوحة العامة. مجموع كل S<sub>j</sub> = المجموع الكلي.</li>
+  </ol>
+
+  <h3>الصورة الذهنية: مصفوفة الحصص</h3>
+  <div class="table-wrap"><table class="matrix">
+    <tr><th></th><th>→ P1</th><th>→ P2</th><th>→ P3</th><th>→ P4</th><th>→ P5</th><th>Σ السطر</th></tr>
+    <tr><th>P1</th><td>s11</td><td>s12</td><td>s13</td><td>s14</td><td>s15</td><td>= x1 (سري)</td></tr>
+    <tr><th>P2</th><td>s21</td><td>s22</td><td>s23</td><td>s24</td><td>s25</td><td>= x2 (سري)</td></tr>
+    <tr><th>…</th><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td><td>…</td></tr>
+    <tr><th>P5</th><td>s51</td><td>s52</td><td>s53</td><td>s54</td><td>s55</td><td>= x5 (سري)</td></tr>
+    <tr class="sum"><th>Σ العمود</th><td>S1</td><td>S2</td><td>S3</td><td>S4</td><td>S5</td><td>Σ = المجموع ✓</td></tr>
+  </table></div>
+  <p><b>السطر</b> = ما يعرفه المرسل (سره). <b>العمود</b> = ما يراه المستقبِل (حصص عشوائية من الجميع). مجموع كل الخانات
+    هو نفسه سواء جمعنا بالأسطر أو بالأعمدة، فالمجموع الكلي يظهر <b>دون فتح أي سطر</b>.</p>
+
+  <div class="callout key"><div class="title">لماذا لا يتسرّب إلا المجموع؟</div>
+    كل S<sub>j</sub> يحتوي حصة عشوائية من كل طرف آخر، فهو منتظم وحده. والقيم S<sub>1</sub>…S<sub>5</sub> معًا أرقام عشوائية
+    <b>قيدها الوحيد</b> أن مجموعها هو المجموع الكلي.
+    <div class="en">"The partial sums are uniformly random numbers whose only constraint is that they add up to the total."</div></div>
+
+  <div class="callout"><div class="title">من يفعل ماذا؟ (التنفيذ)</div>
+    كل طرف <code>multiprocessing.Process</code> يعرف رقمه ومفتاحه الخاص فقط. العملية الرئيسية (main) تقوم بالإعداد (توزيع المفاتيح العامة،
+    دفتر فارغ)، وتلعب دور <b>اللوحة العامة</b>، وتعمل كـ test harness (تقتل الأطراف). <b>لا ترى أي حصة أبدًا.</b>
+    بين الخطوتين 4 و 5 يوجد <b>حاجز</b> (ready / go): هنا بالضبط نقتل الأطراف في الخطوة 4.</div>
+</section>
+
+<!-- 6 ------------------------------------------------------------------ -->
+<section id="lab">
+  <h2><span class="num">6</span> جرّب بنفسك: مختبر الجمع الآمن</h2>
+  <p class="muted">نفس منطق <code>tp7/secure_sum.py</code> بـ JavaScript (نفس p = 2<sup>61</sup> − 1). الحصص معروضة مختصرة.
+    جرّب: اقتل P2 و P4 مع Additive ثم مع Shamir، أو فعّل الغش.</p>
+  <div class="widget">
+    <div class="lab-inputs" id="labInputs"></div>
+    <div class="lab-opts">
+      <label>الطريقة:
+        <select id="labScheme"><option value="additive">Additive (5-of-5)</option><option value="shamir">Shamir (3, 5)</option></select></label>
+      <span>اقتل:</span>
+      <span id="labKills"></span>
+      <label>غش P5:
+        <select id="labCheat"><option value="">لا</option><option value="after_commit">after_commit</option><option value="before_commit">before_commit</option></select></label>
+      <button class="btn" id="labRun">شغّل ▶</button>
+    </div>
+    <div class="table-wrap"><table class="matrix" id="labMatrix"></table></div>
+    <div class="lab-result" id="labResult"></div>
+  </div>
+</section>
+
+<!-- 7 ------------------------------------------------------------------ -->
+<section id="shamir">
+  <h2><span class="num">7</span> Shamir (t, n) و Lagrange (الخطوة 3)</h2>
+  <p>نختار كثير حدود عشوائي من الدرجة <span class="ltr">t − 1</span> قيمته عند الصفر هي السر، ونعطي كل طرف نقطة منه:</p>
+  <div class="formula">f(x) = s + a<sub>1</sub>x + … + a<sub>t−1</sub>x<sup>t−1</sup>,   حصة P<sub>k</sub> = (k, f(k))
+    <small>t نقطة تحدد كثير الحدود بشكل وحيد ← نسترجع f(0) = s. أقل من t نقطة ← كل سر ممكن.</small></div>
+
+  <h3>مثال باليد (p = 97, t = 3, السر 13)</h3>
+  <div class="poly"><span class="sec">f(x) = 13 + 5x + 7x²</span><span>(1, 25)</span><span>(2, 51)</span><span>(3, 91)</span><span>(4, 48)</span><span>(5, 19)</span></div>
+  <p>الاسترجاع من النقاط 1، 2، 3 بمعاملات Lagrange عند الصفر:</p>
+  <div class="formula">L<sub>i</sub>(0) = Π<sub>j≠i</sub> x<sub>j</sub> / (x<sub>j</sub> − x<sub>i</sub>)  →  L<sub>1</sub> = 3, L<sub>2</sub> = −3, L<sub>3</sub> = 1
+    <small>f(0) = 3·25 − 3·51 + 1·91 = 75 − 153 + 91 = 13 ✓</small></div>
+  <p>تذكّر <b>L<sub>1</sub> = 3</b>: سنراه مرة أخرى في قسم الغشاش (الخطأ يصبح 3 × 1,000).</p>
+
+  <div class="grid g2">
+    <div class="card red"><h4>❌ حصتان فقط</h4><p>Lagrange يعطي رقمًا خاطئًا عشوائيًا. 0/10 من الأزواج صحيحة.
+      ولكل تخمين g، النقاط <span class="ltr">(0, g), (x₁, y₁), (x₂, y₂)</span> تحدد كثير حدود صالحًا: <b>لا معلومة إطلاقًا</b>.</p></div>
+    <div class="card green"><h4>✅ أي 3 حصص</h4><p>10/10 من الثلاثيات تعطي السر بالضبط (21,000 في الـ demo).</p></div>
+  </div>
+  <div class="callout tip"><div class="title">لماذا يعمل الجمع الآمن مع Shamir؟ (الخطية)</div>
+    إذا جمع كل طرف نقاطه: <span class="ltr">S<sub>k</sub> = f<sub>1</sub>(k) + … + f<sub>5</sub>(k) = F(k)</span> حيث
+    <span class="ltr">F = f<sub>1</sub> + … + f<sub>5</sub></span> كثير حدود من نفس الدرجة و <span class="ltr">F(0)</span> = المجموع.
+    إذن المجاميع الجزئية هي حصص Shamir للمجموع، ويكفي أي 3 منها.</div>
+</section>
+
+<!-- 8 ------------------------------------------------------------------ -->
+<section id="fault">
+  <h2><span class="num">8</span> تحمّل الأعطال (الخطوة 4)</h2>
+  <p>نقتل الأطراف بـ <code>SIGKILL</code> <b>بعد</b> توزيع الحصص وقبل نشر المجاميع الجزئية. اللوحة تنتظر ثانية واحدة.</p>
+  <div class="table-wrap"><table>
+    <tr><th>الطريقة</th><th>المقتول</th><th>المجاميع الواصلة</th><th>النتيجة</th></tr>
+    <tr><td>Additive</td><td>—</td><td class="num">5</td><td class="ok">62,400 ✓</td></tr>
+    <tr><td>Additive</td><td>P2</td><td class="num">4</td><td class="bad">فشل</td></tr>
+    <tr><td>Additive</td><td>P2, P4</td><td class="num">3</td><td class="bad">فشل</td></tr>
+    <tr><td>Shamir (3, 5)</td><td>—</td><td class="num">5</td><td class="ok">62,400 ✓</td></tr>
+    <tr><td>Shamir (3, 5)</td><td>P2</td><td class="num">4</td><td class="ok">62,400 ✓</td></tr>
+    <tr><td>Shamir (3, 5)</td><td>P2, P4</td><td class="num">3</td><td class="ok">62,400 ✓</td></tr>
+  </table></div>
+  <div class="callout warn"><div class="title">الثمن: الخصوصية مقابل التوفّر</div>
+    Shamir (3, 5) يتحمل <span class="ltr">n − t = 2</span> عطل. لكن بالمقابل <b>أي 3 أطراف متواطئين</b> يستطيعون استرجاع رقم أي شركة
+    (لأنهم يملكون 3 حصص منه). في Additive يلزم تواطؤ الـ 5 كلهم. لا يوجد خيار مجاني.</div>
+  <p class="muted">ملاحظة: أرقام الأطراف المقتولة <b>محسوبة</b> في المجموع، لأن حصصهم وصلت قبل موتهم.</p>
+</section>
+
+<!-- 9 ------------------------------------------------------------------ -->
+<section id="cheat">
+  <h2><span class="num">9</span> الطرف الغشاش والالتزامات على الدفتر (الخطوتان 5 و 6)</h2>
+  <p>P5 يضيف 1,000 للحصة التي يرسلها إلى P1. نسختان:</p>
+  <div class="grid g2">
+    <div class="card orange"><h4>after_commit</h4><p>P5 يلتزم بالحصص الصحيحة على الدفتر، ثم يرسل حصة معدّلة.</p></div>
+    <div class="card red"><h4>before_commit</h4><p>P5 يعدّل الحصة أولًا ثم يلتزم بالكذبة.</p></div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>الطريقة</th><th>الغش</th><th>المجموع</th><th>فحص الالتزام</th><th>فحص اتساق Shamir</th></tr>
+    <tr><td>Additive</td><td>after_commit</td><td class="bad">63,400</td><td class="ok">يكشفه ويسمّي P5</td><td>—</td></tr>
+    <tr><td>Additive</td><td>before_commit</td><td class="bad">63,400</td><td class="bad">يمرّ</td><td>—</td></tr>
+    <tr><td>Shamir</td><td>after_commit</td><td class="bad">65,400</td><td class="ok">يكشفه ويسمّي P5</td><td class="ok">يكشف خطأ</td></tr>
+    <tr><td>Shamir</td><td>before_commit</td><td class="bad">65,400</td><td class="bad">يمرّ</td><td class="ok">يكشف خطأ</td></tr>
+  </table></div>
+
+  <h3>الدروس الأربعة</h3>
+  <ol class="stepper">
+    <li><b class="t">Semi-honest = خطأ صامت</b>النتيجة تبدو طبيعية تمامًا؛ لا أحد يعرف من المجموع وحده أنها خاطئة.
+      مع Shamir الخطأ = <span class="ltr">L<sub>1</sub> × 1,000 = 3 × 1,000 = 3,000</span> (معامل Lagrange لـ P1 في {1, 2, 3}).</li>
+    <li><b class="t">الالتزام يكشف «التغيير بعد الالتزام»</b><span class="ltr">c = SHA-256(share | salt)</span>.
+      الـ <b>salt</b> العشوائي (128 bit) يجعله <b>hiding</b> (لا يمكن تخمين الحصة)، و SHA-256 يجعله <b>binding</b> (لا يمكن فتحه بقيمة أخرى).
+      المستقبِل يقارن ويعرف المرسل بالاسم.</li>
+    <li><b class="t">الالتزام لا يثبت أن الحصة صحيحة</b>فقط أنها لم تتغير. لكشف before_commit نحتاج <b>Verifiable Secret Sharing</b>:
+      في Feldman VSS ينشر الموزّع <span class="ltr">g<sup>a₀</sup>, …, g<sup>a<sub>t−1</sub></sup></span>، والطرف k يتحقق
+      <span class="ltr">g<sup>s<sub>k</sub></sup> = Π (g<sup>a<sub>m</sub></sup>)<sup>k<sup>m</sup></sup></span>.
+      ومع Shamir و n &gt; t، الحصص الزائدة تكشف <b>وجود</b> خطأ (كل الثلاثيات يجب أن تتفق) دون تحديد صاحبه.</li>
+    <li><b class="t">Additive before_commit = كذب في المُدخل</b>الحصص المعدّلة تقسيم صحيح لـ 16,900 بدل 15,900. أي أن P5 كذب في رقمه.
+      <b>لا يوجد بروتوكول MPC يكشف هذا</b>، ولا حتى malicious-secure. الحل خارج البروتوكول: رقم موقّع من مدقق، أو range proof.</li>
+  </ol>
+
+  <h3>الدفتر (ledger): سلسلة hash</h3>
+  <div class="chains">
+    <div class="chain"><span class="who">ledger.jsonl</span>
+      <span class="blk g">0…0</span><span class="ln"></span><span class="blk h">P1</span><span class="ln"></span><span class="blk h">P2</span><span class="ln"></span>
+      <span class="blk h">P3</span><span class="ln"></span><span class="blk h">P4</span><span class="ln"></span><span class="blk h">P5</span>
+      <span class="note">كل كتلة = 5 التزامات + hash الكتلة السابقة</span></div>
+    <div class="chain"><span class="who">tampered copy</span>
+      <span class="blk g">0…0</span><span class="ln"></span><span class="blk h">P1</span><span class="ln"></span><span class="blk a">P2*</span><span class="ln"></span>
+      <span class="blk dead">P3</span><span class="ln"></span><span class="blk dead">P4</span><span class="ln"></span><span class="blk dead">P5</span>
+      <span class="note">تعديل التزام واحد في الكتلة 1 ← <code>verify()</code> = False</span></div>
+  </div>
+  <p>ملف واحد، كتابة بقفل (<code>fcntl.flock</code>) لأن الأطراف عمليات منفصلة. لا يوجد consensus لأنه مجرد لوحة إعلانات؛
+    في نشر حقيقي نستعمل سلسلة TP3 أو عقد TP4.</p>
+</section>
+
+<!-- 10 ----------------------------------------------------------------- -->
+<section id="channel">
+  <h2><span class="num">10</span> القنوات الموقّعة (فكرة TP2)</h2>
+  <div class="grid g2">
+    <div class="card green"><h4>✅ ما تحميه</h4>
+      <p>كل رسالة JSON موقّعة بمفتاح المرسل (Ed25519). المستقبِل يتحقق بالمفتاح العام للمرسل ويرمي أي رسالة فاشلة:
+        <b>لا انتحال</b> (party 0 لا يستطيع التظاهر بأنه party 1) و<b>لا تعديل</b> في الطريق. (اختباران في pytest.)</p></div>
+    <div class="card orange"><h4>⚠️ ما لا تحميه</h4>
+      <p><b>السرية.</b> هنا الطوابير محلية يعزلها نظام التشغيل. عبر شبكة حقيقية يجب <b>تشفير</b> الحصص أيضًا
+        (TLS من TP1، أو <code>--ssl</code> في MPyC)، وإلا من يرى كل الروابط يرى كل الحصص فيعرف كل الأسرار.</p></div>
+  </div>
+  <p class="muted">التوزيع الأولي للمفاتيح العامة يقوم به main (يلعب دور الـ CA في TP1–TP2، مبسّط: مفاتيح بدل شهادات).</p>
+</section>
+
+<!-- 11 ----------------------------------------------------------------- -->
+<section id="mpyc">
+  <h2><span class="num">11</span> MPyC والمقارنة (الخطوة 7 + Bonus)</h2>
+  <div class="code-box"><span class="label">mpyc_sum.py — run: python mpyc_sum.py -M5</span><button class="copy-btn">نسخ</button>
+<pre><span class="k">from</span> mpyc.runtime <span class="k">import</span> mpc
+
+LOSSES = [12_500, 8_300, 21_000, 4_700, 15_900]       <span class="c"># party i only uses its own value</span>
+
+secint = mpc.SecInt(64)
+mpc.run(mpc.start())                                   <span class="c"># connect the parties (TCP)</span>
+shares = <span class="hl">mpc.input</span>(secint(LOSSES[mpc.pid % 5]))        <span class="c"># every party secret-shares its value</span>
+total = mpc.run(<span class="hl">mpc.output</span>(<span class="hl">mpc.sum</span>(shares)))           <span class="c"># only the total is opened</span>
+print(f"total = {total:,}  average = {total / len(mpc.parties):,.1f}")
+mpc.run(mpc.shutdown())</pre></div>
+  <p>MPyC يستعمل <b>Shamir</b> بعتبة <span class="ltr">⌊(m−1)/2⌋</span> (أغلبية نزيهة) فوق TCP، و <span class="ltr">-M5</span> يشغّل 5 عمليات Python على localhost.</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>البرنامج</th><th class="num">3</th><th class="num">5</th><th class="num">10</th><th>بايتات P1 (3 / 5 / 10)</th></tr>
+    <tr><td>نسختنا Additive (الوقت الكلي)</td><td class="num">0.09 s</td><td class="num">0.09 s</td><td class="num">0.11 s</td><td class="num">485 / 971 / 2,184</td></tr>
+    <tr><td>نسختنا Shamir</td><td class="num">0.09 s</td><td class="num">0.09 s</td><td class="num">0.11 s</td><td class="num">485 / 968 / 2,186</td></tr>
+    <tr><td>MPyC sum</td><td class="num">0.52 s</td><td class="num">0.75 s</td><td class="num">0.99 s</td><td class="num">72 / 144 / 312</td></tr>
+    <tr><td>MPyC max (bonus)</td><td class="num">0.55 s</td><td class="num">0.79 s</td><td class="num">2.18 s</td><td class="num">2,804 / 11,096 / 50,804</td></tr>
+  </table></div>
+  <figure><img src="../results/benchmark.png" alt="benchmark"><figcaption>يسار: الوقت الكلي للأمر · يمين: وقت البروتوكول وحده (مقياس لوغاريتمي)</figcaption></figure>
+
+  <div class="grid g3">
+    <div class="card blue"><h4>⏱️ الوقت الكلي</h4><p>يهيمن عليه <b>بدء التشغيل</b> لا التشفير. أطرافنا fork من عملية واحدة وطوابير محلية؛
+      MPyC يشغّل مفسّر Python كامل لكل طرف ويفتح TCP بين كل زوج.</p></div>
+    <div class="card green"><h4>📦 حجم البيانات</h4><p>MPyC أصغر بكثير (ترميز ثنائي، بلا توقيعات). نحن نرسل JSON + توقيع 64 بايت + salt.
+      كلاهما خطي في n لكل طرف (n² للكل).</p></div>
+    <div class="card orange"><h4>📝 الكود</h4><p>11 سطر مقابل ~340. لكن نسختنا تضيف ما لا يفعله MPyC افتراضيًا: رسائل موقّعة، التزامات على دفتر، اختبار الأعطال.</p></div>
+  </div>
+
+  <div class="callout key"><div class="title">Bonus: لماذا المقارنة (max) أغلى بكثير من الجمع؟</div>
+    <b>الجمع خطي</b>: كل طرف يجمع حصصه محليًا، بلا أي تواصل. <b>المقارنة a &lt; b ليست خطية</b>: MPyC يفكك الفرق السري إلى بتات
+    (باستعمال بتات عشوائية مشتركة) ثم يجمعها بعمليات <b>ضرب آمنة</b> كثيرة، وكل ضرب يحتاج <b>جولة تواصل</b>.
+    <code>argmax</code> على n قيمة = n − 1 مقارنة في بطولة من <span class="ltr">⌈log₂ n⌉</span> مستوى.
+    النتيجة: 40 إلى 160 مرة بيانات أكثر، و ~1 ثانية مع 10 أطراف.
+    <div class="en">"Addition of shares is local; comparison needs bit decomposition and many secure multiplications, each costing a round of communication."</div></div>
+</section>
+
+<!-- 12 ----------------------------------------------------------------- -->
+<section id="threat">
+  <h2><span class="num">12</span> Threat model</h2>
+  <p>النموذج: الأطراف <b>semi-honest</b> (يتبعون البروتوكول لكن يحاولون معرفة المزيد) إلا إذا ذُكر غير ذلك. الإعداد الذي يوزّع المفاتيح موثوق.</p>
+  <div class="table-wrap"><table>
+    <tr><th>التهديد</th><th>المهاجم</th><th>الأثر عندنا</th><th>الدفاع</th><th>ما يبقى</th></tr>
+    <tr><td>معرفة رقم شركة أخرى</td><td>حتى n−1 متواطئ (Additive)</td><td class="ok">لا شيء غير المجموع</td><td>n-of-n</td><td>المخرج نفسه يسرّب (شركتان ← كل واحدة تعرف رقم الأخرى)</td></tr>
+    <tr><td>نفس الشيء، Shamir</td><td>t−1 = 2 متواطئ</td><td class="ok">لا شيء</td><td>العتبة</td><td class="bad">3 متواطئين يسترجعون أي رقم</td></tr>
+    <tr><td>التنصت على الروابط</td><td>مراقب الشبكة</td><td>لا شيء هنا (طوابير محلية)</td><td>—</td><td>يجب التشفير (TLS / --ssl)</td></tr>
+    <tr><td>انتحال / تعديل رسالة</td><td>خارجي أو طرف</td><td class="ok">تُرمى</td><td>توقيع Ed25519</td><td>توزيع المفاتيح يجب أن يكون موثوقًا</td></tr>
+    <tr><td>عطل / رفض النشر</td><td>1–2 طرف</td><td>Additive يفشل، Shamir ينجح</td><td>Shamir + timeout</td><td>أكثر من n−t أعطال يوقف Shamir</td></tr>
+    <tr><td>حصة معدّلة بعد الالتزام</td><td>طرف واحد</td><td class="bad">مجموع خاطئ بصمت</td><td>الالتزامات: الغشاش مُسمّى</td><td>إقصاؤه وإعادة الحساب</td></tr>
+    <tr><td>حصة خاطئة من البداية</td><td>طرف واحد</td><td class="bad">مجموع خاطئ بصمت</td><td>اتساق Shamir يكشفه</td><td>تحديد الغشاش يحتاج VSS</td></tr>
+    <tr><td>الكذب في المُدخل</td><td>طرف واحد</td><td class="bad">مجموع «صالح» لكن خاطئ</td><td>لا شيء (لا MPC يستطيع)</td><td>مُدخلات موقّعة أو range proofs</td></tr>
+    <tr><td>إعادة كتابة الدفتر</td><td>من يصل للملف</td><td class="ok">يُكشف بـ verify()</td><td>سلسلة hash</td><td>لا consensus: TP3 أو TP4</td></tr>
+  </table></div>
+</section>
+
+<!-- 13 ----------------------------------------------------------------- -->
+<section id="code">
+  <h2><span class="num">13</span> خريطة الكود</h2>
+  <div class="table-wrap"><table>
+    <tr><th>الملف</th><th>الأسطر</th><th>ماذا يفعل</th></tr>
+    <tr><td><code>tp7/sharing.py</code></td><td class="num">57</td><td><code>additive_split/reconstruct</code>, <code>shamir_split/reconstruct</code> (Horner + Lagrange), <code>shamir_consistent</code></td></tr>
+    <tr><td><code>tp7/channel.py</code></td><td class="num">39</td><td><code>new_keypair</code>, <code>sign</code>, <code>open_signed</code> (يرفض التوقيع الخاطئ أو المرسل المجهول)</td></tr>
+    <tr><td><code>tp7/ledger.py</code></td><td class="num">60</td><td><code>commit(value, salt)</code>, <code>Ledger.append / blocks / verify</code> (JSON lines + flock)</td></tr>
+    <tr><td><code>tp7/secure_sum.py</code></td><td class="num">~190</td><td><code>party()</code> = الخطوات الخمس داخل كل process · <code>run()</code> = الإعداد، القتل، اللوحة، الاسترجاع · CLI</td></tr>
+    <tr><td><code>demo.py</code></td><td class="num">~150</td><td>الخطوات 1–6 مطبوعة + <code>share_distribution.png</code></td></tr>
+    <tr><td><code>mpyc_sum.py</code> · <code>mpyc_max.py</code></td><td class="num">11 · 11</td><td>الخطوة 7 والـ bonus</td></tr>
+    <tr><td><code>benchmark.py</code></td><td class="num">~90</td><td>كل برنامج 3 مرات (median) لـ 3/5/10 أطراف ← <code>benchmark.md/png</code></td></tr>
+    <tr><td><code>tests/test_tp7.py</code></td><td class="num">~100</td><td>13 اختبار: التقسيم، Lagrange، الخطية، التوقيع، الدفتر، البروتوكول، الأعطال، الغش</td></tr>
+  </table></div>
+
+  <h3>قلب البروتوكول: دالة <code>party()</code> مختصرة</h3>
+  <div class="code-box"><span class="label">tp7/secure_sum.py (simplified)</span>
+<pre>shares = additive_split(value, n)  <span class="k">or</span>  [y <span class="k">for</span> _, y <span class="k">in</span> shamir_split(value, t, n)]   <span class="c"># 1. split</span>
+ledger.append(f"P{i+1}", {"party": i, "commitments": [commit(s, r) ...]})       <span class="c"># 2. commit</span>
+<span class="k">for</span> j <span class="k">in</span> range(n):
+    inboxes[j].put(sign(private_key, {"from": i, "to": j, "share": shares[j], "salt": salts[j]}))  <span class="c"># 3. send</span>
+received = ...  <span class="c"># 4. get n signed shares, open_signed() checks each signature</span>
+suspects = [k <span class="k">for</span> k, m <span class="k">in</span> received.items() <span class="k">if</span> commit(m["share"], m["salt"]) != commitments[k][i]]
+partial = sum(m["share"] <span class="k">for</span> m <span class="k">in</span> received.values()) % P                       <span class="c"># 5. partial sum</span>
+ready.put(i); go[i].get()            <span class="c"># barrier: main may SIGKILL us here</span>
+board.put(sign(private_key, {"from": i, "partial": partial, "suspects": suspects}))</pre></div>
+</section>
+
+<!-- 14 ----------------------------------------------------------------- -->
+<section id="run">
+  <h2><span class="num">14</span> كيف تشغّله (من داخل مجلد TP7)</h2>
+  <div class="code-box"><button class="copy-btn">نسخ</button>
+<pre>cd ~/Documents/University/M2/Blockchain/LABs/TP7
+.venv/bin/python -m pytest                                   <span class="c"># 13 tests, ~1 s</span>
+.venv/bin/python demo.py | tee results/demo-output.txt       <span class="c"># steps 1-6, ~6 s</span>
+.venv/bin/python benchmark.py                                <span class="c"># step 7, ~25 s</span></pre></div>
+  <div class="code-box"><span class="label">one run by hand (parties numbered 1..n)</span><button class="copy-btn">نسخ</button>
+<pre>.venv/bin/python -m tp7.secure_sum                                 <span class="c"># 5 companies, additive</span>
+.venv/bin/python -m tp7.secure_sum --scheme shamir --kill 2 4      <span class="c"># kill P2 and P4</span>
+.venv/bin/python -m tp7.secure_sum --cheater 5                     <span class="c"># P5 cheats (after_commit)</span>
+.venv/bin/python -m tp7.secure_sum --scheme shamir --cheater 5 --cheat-mode before_commit
+.venv/bin/python mpyc_sum.py -M5
+.venv/bin/python mpyc_max.py -M5</pre></div>
+  <div class="callout warn"><div class="title">أخطاء شائعة</div>
+    <code>exit 127</code> = شغّلت الأمر من خارج <code>TP7</code> (المسار <code>.venv</code> نسبي). تحذير <code>gmpy2</code> من MPyC عادي وغير مهم.</div>
+</section>
+
+<!-- 15 ----------------------------------------------------------------- -->
+<section id="qa">
+  <h2><span class="num">15</span> أسئلة الأستاذ المتوقعة</h2>
+
+  <details><summary>لماذا n−1 حصة لا تكشف شيئًا في Additive؟</summary><div class="ans">
+    لأن لكل سر ممكن x توجد حصة أخيرة واحدة بالضبط تجعل المجموع x. فالـ n−1 حصة متوافقة مع كل الأسرار بنفس الاحتمال.
+    هذا أمان معلوماتي، والـ histogram و chi² في الخطوة 1 يؤكدانه تجريبيًا.
+    <div class="en">"For every possible secret there is exactly one last share that completes it, so n−1 shares are consistent with all secrets equally."</div></div></details>
+
+  <details><summary>ما الفرق بين Additive و Shamir؟ متى نختار كل واحد؟</summary><div class="ans">
+    Additive: أبسط، خصوصية ضد حتى n−1 متواطئ، لكن أي طرف غائب يوقف الحساب. Shamir: أي t طرف يكفي (تحمّل أعطال)، لكن أي t
+    متواطئين يكسرون الخصوصية. نختار Shamir عندما التوفّر مهم ونفترض أغلبية نزيهة (مثل MPyC).</div></details>
+
+  <details><summary>هل يرى أحد المجاميع الجزئية؟ ألا تكشف شيئًا؟</summary><div class="ans">
+    نعم، تُنشر على اللوحة العامة. لكن كل S<sub>j</sub> عشوائي منتظم وحده، والمجاميع معًا لا تحمل إلا قيدًا واحدًا: مجموعها = المجموع.
+    مع Shamir هي نقاط على F الذي معاملاته (غير الثابت) عشوائية، فلا يُعرف إلا F(0).</div></details>
+
+  <details><summary>لماذا فشل Additive عند قتل طرف واحد؟ أليست حصص الآخرين كافية؟</summary><div class="ans">
+    المجموع = S<sub>1</sub> + … + S<sub>5</sub>. الطرف الميت يحمل S<sub>j</sub> الخاص به، وهو مجموع 5 حصص عشوائية لا يملكها أحد غيره. لا يمكن تعويضه.
+    مع Shamir، S<sub>j</sub> نقطة على كثير حدود من الدرجة 2، وأي 3 نقاط تحدده.</div></details>
+
+  <details><summary>لماذا الخطأ في Shamir 3,000 وليس 1,000؟</summary><div class="ans">
+    الحصة الخاطئة وصلت إلى P1 (x = 1). عند الاسترجاع من P1، P2، P3 يُضرب خطأ P1 في معامل Lagrange
+    <span class="ltr">L<sub>1</sub>(0) = (0−2)(0−3)/((1−2)(1−3)) = 3</span>.</div></details>
+
+  <details><summary>لماذا نحتاج salt في الالتزام؟</summary><div class="ans">
+    بدونه، <span class="ltr">SHA-256(share)</span> يسمح بتجربة قيم مرشحة (خصوصًا لو كانت القيمة صغيرة أو متوقعة) ومقارنة الـ hash.
+    الـ salt العشوائي (128 bit) يجعل الالتزام <b>hiding</b>. الـ <b>binding</b> يأتي من مقاومة SHA-256 للتصادم.</div></details>
+
+  <details><summary>الالتزامات كشفت after_commit فقط. كيف نكشف before_commit؟</summary><div class="ans">
+    بـ Verifiable Secret Sharing (Feldman أو Pedersen): الموزّع ينشر التزامات <b>متجانسة</b> على معاملات كثير الحدود، فكل طرف يتحقق أن
+    حصته على كثير الحدود الملتزَم به. أو بروتوكول malicious-secure مثل SPDZ (MACs على الحصص) — موضوع TP8.
+    لكن الكذب في المُدخل نفسه لا يكشفه أي بروتوكول.</div></details>
+
+  <details><summary>لماذا نسختكم أسرع من MPyC؟ هل هي أفضل؟</summary><div class="ans">
+    لا. الفرق في <b>بدء التشغيل</b>: نحن fork من عملية واحدة وطوابير محلية، MPyC يشغّل مفسّر Python لكل طرف ويفتح TCP.
+    وقت البروتوكول نفسه بضع ميلي ثانية للاثنين، و MPyC يرسل بيانات أقل بكثير. MPyC يعمل عبر شبكة حقيقية ويدعم عمليات أكثر بكثير.</div></details>
+
+  <details><summary>ما علاقة هذا بالبلوكشين؟</summary><div class="ans">
+    الدفتر المربوط بالـ hash لوحة عامة لا يمكن إعادة كتابتها: الالتزامات المنشورة قبل الحساب تُلزم الأطراف بحصصهم، ويمكن التحقق
+    بعد الحساب. في TP8 نفس الفكرة مع عقد ذكي (التزامات بالعروض في مزاد).</div></details>
+
+  <details><summary>لماذا p = 2<sup>61</sup> − 1؟</summary><div class="ans">
+    عدد أولي (القسمة ممكنة لـ Lagrange)، كبير بما يكفي لأن المجموع الحقيقي لا يقترب منه، ومن نوع Mersenne (شائع وسهل الكتابة).
+    Python يتعامل مع الأعداد الكبيرة تلقائيًا.</div></details>
+</section>
+
+<!-- 16 ----------------------------------------------------------------- -->
+<section id="talk">
+  <h2><span class="num">16</span> سيناريو العرض (5 دقائق)</h2>
+  <div class="timeline">
+    <div class="tl"><b>0:00 – 0:30</b><span>المقدمة: «5 شركات، نريد المجموع دون كشف الأرقام. بنينا التقسيم من الصفر، و5 عمليات، ودفتر التزامات، وقارنّا مع MPyC».</span></div>
+    <div class="tl"><b>0:30 – 1:15</b><span>شغّل <code>pytest</code> (13 ✓). اشرح mod p ومثال p = 97 (71 + 22 + 44 ≡ 40).</span></div>
+    <div class="tl"><b>1:15 – 2:15</b><span>شغّل <code>demo.py</code>: الخطوة 1 (الرسم المسطح) والخطوة 2 (62,400). اشرح مصفوفة الحصص: الأسطر سرية، الأعمدة عشوائية.</span></div>
+    <div class="tl"><b>2:15 – 3:00</b><span>الخطوة 3 (0/10 vs 10/10) والخطوة 4 (جدول القتل): الخصوصية مقابل التوفّر.</span></div>
+    <div class="tl"><b>3:00 – 4:00</b><span>الخطوتان 5–6: 63,400 خاطئ بصمت، الالتزام يسمّي P5، before_commit يمرّ ← VSS. الدفتر: تعديل كتلة ← False.</span></div>
+    <div class="tl"><b>4:00 – 5:00</b><span><code>mpyc_sum.py -M5</code> مباشرة + رسم benchmark + لماذا max أغلى + جملة الختام.</span></div>
+  </div>
+  <div class="callout prof"><div class="title">جملة الختام</div>
+    «Additive أبسط وأقوى خصوصية بلا تحمّل أعطال، Shamir يبادل الخصوصية بالتوفّر. كلاهما آمن فقط ضد أطراف semi-honest: غشاش واحد يغيّر
+    النتيجة بصمت. الالتزامات على الدفتر تجعل الغش <b>مرئيًا</b>، و VSS أو بروتوكول malicious-secure يجعله <b>مستحيلًا</b>.»
+    <div class="en">"Commitments make cheating visible; verifiable secret sharing or a malicious-secure protocol makes it impossible."</div></div>
+</section>
+
+<!-- 17 ----------------------------------------------------------------- -->
+<section id="glossary">
+  <h2><span class="num">17</span> القاموس</h2>
+  <div class="table-wrap"><table>
+    <tr><th>المصطلح</th><th>المعنى</th></tr>
+    <tr><td>MPC (secure multi-party computation)</td><td>عدة أطراف يحسبون دالة على مدخلاتهم السرية دون كشفها، ويتعلمون المخرج فقط</td></tr>
+    <tr><td>secret sharing / share</td><td>تقسيم سر إلى حصص؛ الحصة وحدها لا تكشف شيئًا</td></tr>
+    <tr><td>additive (n-of-n)</td><td>الحصص مجموعها السر؛ تحتاج كلها</td></tr>
+    <tr><td>Shamir (t, n)</td><td>نقاط على كثير حدود درجته t−1؛ أي t نقطة تكفي</td></tr>
+    <tr><td>Lagrange interpolation</td><td>استرجاع f(0) من t نقطة</td></tr>
+    <tr><td>field Z<sub>p</sub></td><td>الأعداد 0…p−1 مع الحساب mod p (p أولي)</td></tr>
+    <tr><td>linearity</td><td>مجموع الحصص = حصة من المجموع، بلا تواصل</td></tr>
+    <tr><td>partial sum S<sub>j</sub></td><td>ما يجمعه الطرف j من الحصص التي وصلته</td></tr>
+    <tr><td>semi-honest / malicious</td><td>يتبع البروتوكول لكنه فضولي / ينحرف عن البروتوكول</td></tr>
+    <tr><td>commitment (hiding, binding)</td><td>«ظرف مختوم»: لا يكشف القيمة ولا يمكن تغييرها لاحقًا</td></tr>
+    <tr><td>VSS (Feldman, Pedersen)</td><td>تقسيم يستطيع فيه كل طرف التحقق من صحة حصته</td></tr>
+    <tr><td>input substitution</td><td>الكذب في المُدخل؛ لا يكشفه أي MPC</td></tr>
+    <tr><td>honest majority</td><td>افتراض أن أكثر من النصف نزهاء (MPyC: t = ⌊(m−1)/2⌋)</td></tr>
+    <tr><td>Ed25519</td><td>خوارزمية توقيع رقمي (منحنى إهليلجي) للقنوات الموقّعة</td></tr>
+    <tr><td>round of communication</td><td>جولة يجب فيها انتظار رسائل الآخرين؛ ما يجعل الضرب والمقارنة مكلفين</td></tr>
+  </table></div>
+</section>
+
+<!-- 18 ----------------------------------------------------------------- -->
+<section id="checklist">
+  <h2><span class="num">18</span> قائمة المراجعة قبل العرض</h2>
+  <ul class="check">
+    <li>أشرح لماذا mod p ولماذا p أولي.</li>
+    <li>أحسب باليد مثال Additive (p = 97) ومثال Shamir (L = 3, −3, 1).</li>
+    <li>أشرح مصفوفة الحصص: الأسطر = الأسرار، الأعمدة = المجاميع الجزئية.</li>
+    <li>أشرح لماذا Shamir يتحمل عطلين و Additive لا، وثمن ذلك (3 متواطئين).</li>
+    <li>أفرّق بين after_commit و before_commit وأعرف حدود الالتزام (VSS، الكذب في المُدخل).</li>
+    <li>أعرف لماذا الخطأ 3,000 في Shamir.</li>
+    <li>أعرف ما تحميه التوقيعات وما لا تحميه (السرية).</li>
+    <li>أشرح لماذا المقارنة أغلى من الجمع.</li>
+    <li>أحفظ: 62,400 · 12,480 · 0/10 vs 10/10 · 63,400 / 65,400 · 11 سطر · 40–160×.</li>
+    <li>جرّبت <code>pytest</code> و <code>demo.py</code> و <code>mpyc_sum.py -M5</code> من داخل <code>TP7</code>.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+<script>
+// ---------- table of contents: highlight the current section
+const links = [...document.querySelectorAll('nav.toc a')];
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+    }
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+document.querySelectorAll('section').forEach(s => observer.observe(s));
+
+// ---------- copy buttons
+document.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', () => {
+  navigator.clipboard.writeText(btn.parentElement.querySelector('pre').innerText);
+  btn.textContent = 'تم ✓';
+  setTimeout(() => (btn.textContent = 'نسخ'), 1200);
+}));
+
+// ---------- secret sharing in the browser (same maths as tp7/sharing.py)
+const P = (1n << 61n) - 1n;
+const mod = a => ((a % P) + P) % P;
+function rand() { const b = new BigUint64Array(1); crypto.getRandomValues(b); return b[0] % P; }
+function powmod(b, e) { let r = 1n; b = mod(b); while (e > 0n) { if (e & 1n) r = r * b % P; b = b * b % P; e >>= 1n; } return r; }
+const inv = a => powmod(a, P - 2n);
+function additiveSplit(x, n) {
+  const s = []; let acc = 0n;
+  for (let i = 0; i < n - 1; i++) { const r = rand(); s.push(r); acc += r; }
+  s.push(mod(x - acc));
+  return s;
+}
+function shamirSplit(x, t, n) {
+  const c = [mod(x)];
+  for (let i = 1; i < t; i++) c.push(rand());
+  return Array.from({ length: n }, (_, k) => {
+    const X = BigInt(k + 1); let y = 0n;
+    for (let m = c.length - 1; m >= 0; m--) y = (y * X + c[m]) % P;   // Horner
+    return y;
+  });
+}
+function lagrange(points) {                                            // f(0) from [[x, y], ...]
+  let s = 0n;
+  for (const [xi, yi] of points) {
+    let num = 1n, den = 1n;
+    for (const [xj] of points) if (xj !== xi) { num = num * mod(-xj) % P; den = den * mod(xi - xj) % P; }
+    s = (s + yi * num % P * inv(den)) % P;
+  }
+  return s;
+}
+function triples(a) {
+  const out = [];
+  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) for (let k = j + 1; k < a.length; k++) out.push([a[i], a[j], a[k]]);
+  return out;
+}
+
+// ---------- the lab
+const N = 5, T = 3, DELTA = 1000n, LOSSES = [12500, 8300, 21000, 4700, 15900];
+const $ = id => document.getElementById(id);
+$('labInputs').innerHTML = LOSSES.map((v, i) => `<div><label>P${i + 1} (سري)</label><input id="x${i}" type="number" min="0" value="${v}"></div>`).join('');
+$('labKills').innerHTML = [1, 2, 3, 4, 5].map(k => `<label><input type="checkbox" id="k${k}"> P${k}</label>`).join(' ');
+const short = v => { const s = v.toString(); return s.length > 7 ? s.slice(0, 6) + '…' : s; };
+const fmt = v => Number(v).toLocaleString('en-US');
+
+function runLab() {
+  const xs = LOSSES.map((_, i) => BigInt(Math.max(0, Math.floor(+$('x' + i).value || 0))));
+  const scheme = $('labScheme').value, cheat = $('labCheat').value;
+  const dead = new Set([1, 2, 3, 4, 5].filter(k => $('k' + k).checked).map(k => k - 1));
+  const victim = 0, cheater = 4;                                          // P5 corrupts its share to P1
+
+  const committed = xs.map(x => scheme === 'additive' ? additiveSplit(x, N) : shamirSplit(x, T, N));
+  if (cheat === 'before_commit') committed[cheater][victim] = mod(committed[cheater][victim] + DELTA);
+  const sent = committed.map(row => row.slice());
+  if (cheat === 'after_commit') sent[cheater][victim] = mod(sent[cheater][victim] + DELTA);
+  const partial = Array.from({ length: N }, (_, j) => sent.reduce((a, row) => (a + row[j]) % P, 0n));
+
+  let html = '<tr><th>المرسل ↓ / المستقبِل →</th>' + [...Array(N)].map((_, j) => `<th class="${dead.has(j) ? 'dead' : ''}">P${j + 1}</th>`).join('') + '</tr>';
+  sent.forEach((row, i) => {
+    html += `<tr><th>P${i + 1} (x = ${fmt(xs[i])})</th>` + row.map((s, j) => {
+      const cls = [i === j ? 'me' : '', (i === cheater && j === victim && cheat) ? 'cheat' : '', dead.has(j) ? 'dead' : ''].join(' ');
+      return `<td class="${cls}" title="${s}">${short(s)}</td>`;
+    }).join('') + '</tr>';
+  });
+  html += '<tr class="sum"><th>S<sub>j</sub> (منشور)</th>' + partial.map((s, j) => `<td class="${dead.has(j) ? 'dead' : ''}">${dead.has(j) ? '—' : short(s)}</td>`).join('') + '</tr>';
+  $('labMatrix').innerHTML = html;
+
+  const alive = [...Array(N).keys()].filter(j => !dead.has(j));
+  const expected = xs.reduce((a, b) => a + b, 0n);
+  let total = null, consistent = null;
+  if (scheme === 'additive') {
+    if (alive.length === N) total = partial.reduce((a, b) => (a + b) % P, 0n);
+  } else {
+    const pts = alive.map(j => [BigInt(j + 1), partial[j]]);
+    if (pts.length >= T) total = lagrange(pts.slice(0, T));
+    if (pts.length > T) consistent = new Set(triples(pts).map(g => lagrange(g).toString())).size === 1;
+  }
+  const lines = [];
+  lines.push(total === null
+    ? `<span class="bad">❌ فشل: وصل ${alive.length} مجموع جزئي، و${scheme === 'additive' ? 'Additive يحتاج 5' : 'Shamir يحتاج 3'}.</span>`
+    : `المجموع = <b class="${total === expected ? 'ok' : 'bad'}">${fmt(total)}</b> · المتوسط = ${(Number(total) / N).toLocaleString('en-US')} · المتوقع ${fmt(expected)} → ${total === expected ? '<span class="ok">صحيح</span>' : '<span class="bad">خاطئ بصمت!</span>'}`);
+  lines.push(cheat === 'after_commit'
+    ? '<span class="ok">فحص الالتزام: حصة P5 إلى P1 لا تطابق الدفتر ← الغشاش هو P5.</span>'
+    : 'فحص الالتزام: كل الحصص تطابق الدفتر.' + (cheat === 'before_commit' ? ' <span class="mid">(لكن P5 التزم بالكذبة!)</span>' : ''));
+  if (consistent !== null) lines.push(consistent ? 'اتساق Shamir: كل الثلاثيات تعطي نفس القيمة ✓' : '<span class="ok">اتساق Shamir: الثلاثيات لا تتفق ← يوجد خطأ (دون معرفة صاحبه).</span>');
+  if (scheme === 'shamir' && cheat && total !== null && dead.has(victim)) lines.push('<span class="muted">P1 (الضحية) ميت، فحصته الخاطئة لم تُستعمل.</span>');
+  $('labResult').innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+}
+$('labRun').addEventListener('click', runLab);
+['labScheme', 'labCheat'].forEach(id => $(id).addEventListener('change', runLab));
+document.querySelectorAll('#labKills input').forEach(c => c.addEventListener('change', runLab));
+runLab();
+</script>
+</body>
+</html>
